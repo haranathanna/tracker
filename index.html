@@ -46,8 +46,15 @@ svg{width:100%;display:block}svg text{fill:var(--dim);font-size:9px}
 polyline{fill:none;stroke-width:2.5;stroke-dasharray:1;stroke-dashoffset:1;animation:draw 1s forwards}@keyframes draw{to{stroke-dashoffset:0}}
 .big{font-size:34px;font-weight:800;color:var(--c)}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition:none!important}}
+.ring{width:34px;height:34px;flex:none;border-radius:50%;background:radial-gradient(var(--card) 55%,transparent 57%),conic-gradient(var(--c) calc(var(--p)*1%),var(--line) 0);font-size:11px;font-weight:700}
+.done>.ring{animation:pop .35s}.hero{display:flex;align-items:center;gap:14px;margin-bottom:14px}.hero .ring{width:76px;height:76px;font-size:18px;--c:#3ddc97;--card:#000}
+.swipe{touch-action:pan-y;user-select:none;-webkit-user-select:none;transition:transform .2s}
+.quick input{margin-top:6px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;text-align:center;font-size:13px}.cal span{padding:8px 0;border-radius:10px;border:1px solid transparent}
+.cal .y{background:#3ddc97;color:#000;font-weight:700}.cal .p{background:#ffb020;color:#000}.cal .n{border-color:#ff4d4d}.cal .f{border-color:var(--line)}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 84px);max-width:420px;margin:auto;background:#2b2740;border-radius:14px;padding:12px 16px;display:flex;justify-content:space-between;z-index:10;animation:in .3s}#toast[hidden]{display:none}
 </style></head><body>
-<header><h1 id="title"></h1></header><main id="view"></main><nav id="nav"></nav><div id="sheet" hidden></div>
+<header><h1 id="title"></h1></header><main id="view"></main><nav id="nav"></nav><div id="sheet" hidden></div><div id="toast" role="status" hidden></div>
 <script>
 const $=s=>document.querySelector(s),KEY='daytrack',COL=['#ffb020','#3ddc97','#ff5fa2','#4cc9f0','#b794ff','#ff7a45'];
 const blank=()=>({habits:[],todos:[],weights:[],counts:[]});
@@ -66,24 +73,41 @@ let tab='habit',sel=today(),seen=today(),open={},year=new Date().getFullYear();
 function due(h,d){const k=iso(d);if(k<h.start)return false;
  if(h.freq==='monthly'){const last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();return d.getDate()===Math.min(+h.dom,last)}
  return h.days.includes(d.getDay())}
-function streak(h){let n=0,d=date(today());for(let i=0;i<3700&&iso(d)>=h.start;i++,d.setDate(d.getDate()-1)){if(!due(h,d))continue;if(h.done[iso(d)])n++;else if(iso(d)!==today())break}return n}
+function streak(h){let n=0,d=date(today());for(let i=0;i<3700&&iso(d)>=h.start;i++,d.setDate(d.getDate()-1)){if(!due(h,d))continue;if(h.done[iso(d)]===true)n++;else if(iso(d)!==today())break}return n}
 
 const chk=(on,a,id,i='')=>`<button class="chk" data-a="${a}" data-id="${id}" data-i="${i}" aria-label="Done" aria-pressed="${!!on}">${on?'✓':''}</button>`;
 const edit=(a,id)=>`<button class="icon" data-a="${a}" data-id="${id}" aria-label="Edit">✏️</button>`;
 const box=(c,title,add,body)=>`<section class="box" style="--c:${c}"><div class="head"><h2>${title}</h2>${add}</div>${body}</section>`;
 const plus=(a,v='')=>`<button class="add" data-a="${a}" data-v="${v}" aria-label="Add">+</button>`;
 
+const goal=h=>+h.target>0?+h.target:1,step=g=>g<=20?1:Math.ceil(g/10),val=(h,k)=>h.done[k]===true?goal(h):+h.done[k]||0;
+const dueList=()=>S.habits.filter(h=>h.status==='active'&&due(h,date(sel)));
+const allDone=()=>{const l=dueList();return l.length>0&&l.every(h=>h.done[sel]===true)};
+function habitRow(h){const g=goal(h),n=val(h,sel),f=h.done[sel]===true;
+ const c=g===1?chk(f,'tick',h.id):`<button class="ring" style="--p:${Math.min(100,n/g*100)}" data-a="tick" data-id="${h.id}" aria-label="Add progress, ${n} of ${g}">${f?'✓':n}</button>`;
+ return `<div class="row ${f?'done':''}">${c}<div class="name">${esc(h.name)}<small>${g>1?n+' / ':''}${esc(h.target)} ${esc(h.unit)} ${esc(h.desc)}</small></div>${g>1&&n?`<button class="icon" data-a="minus" data-id="${h.id}" aria-label="Undo one step">➖</button>`:''}<button class="icon" data-a="hist" data-id="${h.id}" aria-label="History">📅</button>${edit('habit',h.id)}<span class="streak">🔥${streak(h)}</span></div>`}
+function dayRing(){const l=dueList(),d=l.filter(h=>h.done[sel]===true).length;if(!l.length)return'';
+ return `<div class="hero"><div class="ring" style="--p:${d/l.length*100};display:grid;place-items:center">${Math.round(d/l.length*100)}%</div><div><h2>${d} of ${l.length} habits done</h2><p class="empty">${d===l.length?'🎉 All done for this day':l.length-d+' to go'}</p></div></div>`}
+let hm;
+function history(id){const h=S.habits.find(x=>x.id===id),y=hm.getFullYear(),m=hm.getMonth(),t=today();
+ let run=0,best=0,total=0,hit=0;for(let d=date(h.start);iso(d)<=t;d.setDate(d.getDate()+1)){if(!due(h,d))continue;const k=iso(d);if(h.done[k]===true){total++;hit++;best=Math.max(best,++run)}else if(k!==t){total++;run=0}}
+ let c=DAYS.map(d=>`<small>${d}</small>`).join('')+'<span></span>'.repeat(new Date(y,m,1).getDay());
+ for(let i=1;i<=new Date(y,m+1,0).getDate();i++){const d=new Date(y,m,i,12),k=iso(d),v=h.done[k];c+=`<span class="${v===true?'y':v?'p':due(h,d)?(k<t?'n':'f'):''}">${i}</span>`}
+ const el=$('#sheet');el.hidden=false;
+ el.innerHTML=`<form><div class="head"><h2>📅 ${esc(h.name)}</h2><button type="button" class="icon" data-a="close" aria-label="Close">✖️</button></div><p>🔥 Current ${streak(h)} &nbsp; 🏆 Best ${best} &nbsp; 🎯 ${total?Math.round(hit/total*100):0}% completed</p><div class="head"><button type="button" class="icon" data-a="hmonth" data-id="${id}" data-v="-1" aria-label="Previous month">◀️</button><b>${MON[m]} ${y}</b><button type="button" class="icon" data-a="hmonth" data-id="${id}" data-v="1" aria-label="Next month">▶️</button></div><div class="cal">${c}</div><p class="empty">Green: done. Amber: partly done. Red outline: missed.</p></form>`}
+function next(c){if(c.repeat!=='yearly'||c.date>=today())return c.date;const o=date(c.date),at=y=>iso(new Date(y,o.getMonth(),Math.min(o.getDate(),new Date(y,o.getMonth()+1,0).getDate()),12));const y=new Date().getFullYear();return at(y)>=today()?at(y):at(y+1)}
+let timer;function toast(msg,undo){const t=$('#toast');t.hidden=false;t.innerHTML=`<span>${msg}</span>${undo?'<button id="undo">↩️ Undo</button>':''}`;if(undo)$('#undo').onclick=()=>{undo();t.hidden=true};clearTimeout(timer);timer=setTimeout(()=>t.hidden=true,5000)}
 const views={
 habit(){let w='';for(let i=6;i>=0;i--){const d=date(today());d.setDate(d.getDate()-i);w+=`<button class="${iso(d)===sel?'on':''}" data-a="day" data-v="${iso(d)}">${DAYS[d.getDay()]}<b>${d.getDate()}</b></button>`}
  const hr=new Date().getHours();
- return `<div class="week">${w}</div>`+ROUT.map(([r,ic,a,b],i)=>{
+ return `<div class="week">${w}</div>`+dayRing()+ROUT.map(([r,ic,a,b],i)=>{
   const list=S.habits.filter(h=>h.routine===r&&h.status==='active'&&due(h,date(sel)));
   return box(COL[i],`${ic} ${r} <small style="color:var(--dim)">${a}–${b}${hr>=a&&hr<b?', now':''}</small>`,plus('habit',r),
-  list.map(h=>`<div class="row ${h.done[sel]?'done':''}">${chk(h.done[sel],'tick',h.id)}<div class="name">${esc(h.name)}<small>${esc(h.target)} ${esc(h.unit)} ${esc(h.desc)}</small></div>${edit('habit',h.id)}<span class="streak">🔥${streak(h)}</span></div>`).join('')||'<p class="empty">Nothing due. Tap + to add a habit.</p>')}).join('')
+  list.map(habitRow).join('')||'<p class="empty">Nothing due. Tap + to add a habit.</p>')}).join('')
  +(S.habits.some(h=>h.status==='inactive')?box('#666','💤 Inactive','',S.habits.filter(h=>h.status==='inactive').map(h=>`<div class="row"><div class="name">${esc(h.name)}</div>${edit('habit',h.id)}</div>`).join('')):'')},
 todo(){return GRP.map(([g,ic],i)=>box(COL[i+1],`${ic} ${g}`,plus('task',g),
- S.todos.filter(t=>t.type===g).sort((a,b)=>a.done-b.done||(a.due||'9').localeCompare(b.due||'9')).map(t=>`<div class="row ${t.done?'done':''}">${chk(t.done,'todo',t.id)}<div class="name">${esc(t.name)}<small>${t.due?'📅 '+t.due+(t.due<today()&&!t.done?' ⚠️ overdue':''):''}</small></div>${t.subs.length?`<button class="icon" data-a="fold" data-id="${t.id}" aria-expanded="${!!open[t.id]}">${open[t.id]?'🔽':'▶️'} ${t.subs.filter(s=>s.done).length}/${t.subs.length}</button>`:''}${edit('task',t.id)}</div>`+
- (open[t.id]?t.subs.map((s,j)=>`<div class="row sub in ${s.done?'done':''}">${chk(s.done,'sub',t.id,j)}<div class="name">${esc(s.name)}</div></div>`).join(''):'')).join('')||'<p class="empty">No tasks yet.</p>')).join('')},
+ (S.todos.filter(t=>t.type===g).sort((a,b)=>a.done-b.done||(a.due||'9').localeCompare(b.due||'9')).map(t=>`<div class="row swipe ${t.done?'done':''}" data-sw="${t.id}">${chk(t.done,'todo',t.id)}<div class="name">${esc(t.name)}<small>${t.due?'📅 '+t.due+(t.due<today()&&!t.done?' ⚠️ overdue':''):''}</small></div>${t.subs.length?`<button class="icon" data-a="fold" data-id="${t.id}" aria-expanded="${!!open[t.id]}">${open[t.id]?'🔽':'▶️'} ${t.subs.filter(s=>s.done).length}/${t.subs.length}</button>`:''}${edit('task',t.id)}</div>`+
+ (open[t.id]?t.subs.map((s,j)=>`<div class="row sub in ${s.done?'done':''}">${chk(s.done,'sub',t.id,j)}<div class="name">${esc(s.name)}</div></div>`).join(''):'')).join('')||'<p class="empty">No tasks yet.</p>')+`<form class="quick" data-g="${g}"><input name="q" placeholder="➕ Type a to-do, press Enter" aria-label="Quick add ${g} to-do" enterkeyhint="done" autocomplete="off"></form>`)).join('')},
 weight(){const names=[...new Set(S.weights.map(w=>w.name))].sort(),col=n=>COL[names.indexOf(n)%6];
  const x=m=>30+m*29,y=v=>10+(100-v)*4;
  let g='';for(let v=15;v<=100;v+=5)g+=`<line x1="22" x2="358" y1="${y(v)}" y2="${y(v)}" stroke="#2b2740"/><text x="2" y="${y(v)+3}">${v}</text>`;
@@ -93,8 +117,8 @@ weight(){const names=[...new Set(S.weights.map(w=>w.name))].sort(),col=n=>COL[na
  return box('#4cc9f0',`<button class="icon" data-a="year" data-v="-1" aria-label="Previous year">◀️</button>${year}<button class="icon" data-a="year" data-v="1" aria-label="Next year">▶️</button>`,plus('weigh'),
  `<svg viewBox="0 0 360 372">${g}</svg><p>${names.map(n=>`<span style="color:${col(n)}">● ${esc(n)}</span>`).join(' &nbsp;')}</p>`)+
  box('#b794ff','📋 Weight records','',[...S.weights].sort((a,b)=>b.y-a.y||b.m-a.m).map(w=>`<div class="row"><span style="color:${col(w.name)}">●</span><div class="name">${esc(w.name)}<small>${w.y}-${MON[w.m].toUpperCase()}</small></div><b>${w.kg} kg</b>${edit('weigh',w.id)}</div>`).join('')||'<p class="empty">Tap + to add a weight.</p>')},
-count(){return `<button class="main" data-a="cd">+ Add countdown</button><br><br>`+[...S.counts].sort((a,b)=>a.date.localeCompare(b.date)).map((c,i)=>{const n=Math.round((date(c.date)-date(today()))/864e5),d=Math.abs(n),u=d===1?'day':'days';
- return `<section class="box" style="--c:${COL[i%6]}"><div class="row"><div class="name">${n?`<span class="big">${d}</span> ${u} ${n>0?'to':'since'} <b>${esc(c.name)}</b>`:`🎉 Today: <b>${esc(c.name)}</b>`}<small>📅 ${c.date}</small></div>${edit('cd',c.id)}</div></section>`}).join('')},
+count(){return `<button class="main" data-a="cd">+ Add countdown</button><br><br>`+[...S.counts].sort((a,b)=>next(a).localeCompare(next(b))).map((c,i)=>{const n=Math.round((date(next(c))-date(today()))/864e5),d=Math.abs(n),u=d===1?'day':'days';
+ return `<section class="box" style="--c:${COL[i%6]}"><div class="row"><div class="name">${n?`<span class="big">${d}</span> ${u} ${n>0?'to':'since'} <b>${esc(c.name)}</b>`:`🎉 Today: <b>${esc(c.name)}</b>`}<small>📅 ${next(c)}${c.repeat==='yearly'?' 🔁 yearly':''}</small></div>${edit('cd',c.id)}</div></section>`}).join('')},
 set(){return box('#8b7bff','💾 Your data','','<p class="empty">Stored only on this device. Use backup to copy it between iPhone and Mac.</p><button class="main" data-a="export">⬇️ Export backup</button><label>⬆️ Import backup (replaces current data)<input type="file" id="imp" accept=".json"></label><button class="main" data-a="wipe">🗑️ Erase all data</button>')}
 };
 function render(anim){const t=TABS.find(t=>t[0]===tab);$('#title').textContent=t[1]+' '+t[2];
@@ -123,7 +147,7 @@ task(t,g){const v=t||{type:g,subs:[]};
 weigh(w){const v=w||{y:year,m:new Date().getMonth()};
  sheet(w?'Edit weight':'New weight',inp('Person name','name',v.name)+inp('Weight (kg)','kg',v.kg,'number','required min="15" max="100" step="0.1"')+inp('Year','y',v.y,'number','required min="2000" max="2100"')+pick('Month','m',v.m,MON.map((m,i)=>[i,m])),
  o=>{const n={name:o.name.trim(),kg:+o.kg,y:+o.y,m:+o.m};S.weights=S.weights.filter(e=>e===w||!(e.name===n.name&&e.y===n.y&&e.m===n.m));year=n.y;return n},'weights',w)},
-cd(c){sheet(c?'Edit countdown':'New countdown',inp('Event name','name',c?.name)+inp('Date','date',c?.date,'date'),o=>o,'counts',c)}
+cd(c){sheet(c?'Edit countdown':'New countdown',inp('Event name','name',c?.name)+inp('Date','date',c?.date,'date')+pick('Repeat','repeat',c?.repeat||'no',[['no','Does not repeat'],['yearly','Every year']]),o=>o,'counts',c)}
 };
 function burst(x,y){for(let i=0;i<14;i++){const s=document.createElement('i');s.className='spark';s.style.cssText=`left:${x}px;top:${y}px;background:${COL[i%6]}`;document.body.append(s);const a=i/14*6.28;
  s.animate([{transform:'none',opacity:1},{transform:`translate(${Math.cos(a)*50}px,${Math.sin(a)*50}px) rotate(200deg)`,opacity:0}],{duration:600,easing:'ease-out'}).onfinish=()=>s.remove()}}
@@ -133,7 +157,13 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  if(a==='year'){year+=+v;return render()}
  if(a==='fold'){open[id]=!open[id];return render()}
  if(a==='habit'||a==='task'||a==='weigh'||a==='cd'){const l={habit:'habits',task:'todos',weigh:'weights',cd:'counts'}[a];return forms[a](S[l].find(x=>x.id===id),v)}
- if(a==='tick'){const h=S.habits.find(x=>x.id===id);done=h.done[sel]=!h.done[sel]}
+ if(a==='close'){$('#sheet').hidden=true;return}
+ if(a==='hist'){hm=date(sel);hm.setDate(1);return history(id)}
+ if(a==='hmonth'){hm.setMonth(hm.getMonth()+ +v);return history(id)}
+ if(a==='tick'||a==='minus'){const h=S.habits.find(x=>x.id===id),g=goal(h),cur=val(h,sel),was=allDone();
+  const n=a==='minus'?Math.max(0,cur-step(g)):g===1?(cur?0:1):Math.min(g,cur+step(g));
+  h.done[sel]=n>=g?true:n;done=n>=g&&cur<g;
+  if(!was&&allDone()){toast('🎉 All habits done!');for(let k=1;k<6;k++)setTimeout(()=>burst(innerWidth*k/6,innerHeight*(k%2?.3:.45)),k*120)}}
  if(a==='todo'){const t=S.todos.find(x=>x.id===id);done=t.done=!t.done}
  if(a==='sub'){const s=S.todos.find(x=>x.id===id).subs[i];done=s.done=!s.done}
  if(a==='export'){const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));l.download='daytrack-'+today()+'.json';l.click();return}
@@ -142,6 +172,16 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  save();render()});
 document.addEventListener('change',async e=>{if(e.target.id!=='imp')return;try{const d=JSON.parse(await e.target.files[0].text());if(!['habits','todos','weights','counts'].every(k=>Array.isArray(d[k])))throw 0;if(confirm('Replace current data with this backup?')){S=d;save();render()}}catch(x){alert('That file is not a Daytrack backup')}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(seen!==today())sel=seen=today();render()}});
+document.addEventListener('submit',e=>{const f=e.target;if(!f.matches('.quick'))return;e.preventDefault();const name=f.q.value.trim(),g=f.dataset.g;if(!name)return;
+ S.todos.push({id:uid(),name,type:g,due:'',done:false,subs:[]});save();render();$(`.quick[data-g="${g}"] input`).focus()});
+let sw;
+document.addEventListener('pointerdown',e=>{const r=e.target.closest('.swipe');if(r&&!e.target.closest('button'))sw={r,x:e.clientX,y:e.clientY,dx:0}});
+document.addEventListener('pointermove',e=>{if(!sw)return;const dx=e.clientX-sw.x;if(Math.abs(dx)<10||Math.abs(dx)<Math.abs(e.clientY-sw.y))return;sw.dx=dx;sw.r.style.transform=`translateX(${dx}px)`;sw.r.style.background=Math.abs(dx)>80?(dx>0?'#1f6b4c':'#7a2231'):''});
+const drop=e=>{if(!sw)return;const{r,dx}=sw;sw=null;r.style.transform=r.style.background='';if(e.type==='pointercancel'||Math.abs(dx)<=80)return;
+ const i=S.todos.findIndex(t=>t.id===r.dataset.sw),t=S.todos[i];
+ if(dx>0)t.done=!t.done;else{S.todos.splice(i,1);toast('🗑️ To-do deleted',()=>{S.todos.splice(i,0,t);save();render()})}
+ save();render()};
+document.addEventListener('pointerup',drop);document.addEventListener('pointercancel',drop);
 render(true);
 navigator.serviceWorker?.register('sw.js');
 navigator.storage?.persist?.();
