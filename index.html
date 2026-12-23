@@ -25,7 +25,7 @@ label{display:block;margin:10px 0;color:var(--dim);font-size:14px}
 .week .on{background:linear-gradient(160deg,#8b7bff,#ff5fa2);color:#fff}
 .box{background:var(--card);border:1px solid var(--line);border-top:3px solid var(--c,var(--a));border-radius:18px;padding:14px;margin-bottom:14px}
 .head,.row{display:flex;align-items:center;gap:10px}.head{justify-content:space-between}
-.row{padding:10px 0}.name{flex:1;min-width:0;overflow-wrap:anywhere}.name small{display:block;color:var(--dim);font-size:12px}
+.row{padding:2px 0;line-height:1.2}.row .icon{padding:2px 4px}.name{flex:1;min-width:0;overflow-wrap:anywhere}.name small{display:block;color:var(--dim);font-size:12px}
 .done>.name{text-decoration:line-through;color:var(--dim)}
 .chk{width:28px;height:28px;flex:none;border-radius:9px;border:2px solid var(--c,var(--a));color:#000;font-weight:900}
 .done>.chk{background:var(--c,var(--a));animation:pop .35s}@keyframes pop{50%{transform:scale(1.35)}}
@@ -93,8 +93,8 @@ weight(){const names=[...new Set(S.weights.map(w=>w.name))].sort(),col=n=>COL[na
  return box('#4cc9f0',`<button class="icon" data-a="year" data-v="-1" aria-label="Previous year">◀️</button>${year}<button class="icon" data-a="year" data-v="1" aria-label="Next year">▶️</button>`,plus('weigh'),
  `<svg viewBox="0 0 360 372">${g}</svg><p>${names.map(n=>`<span style="color:${col(n)}">● ${esc(n)}</span>`).join(' &nbsp;')}</p>`)+
  box('#b794ff','📋 Weight records','',[...S.weights].sort((a,b)=>b.y-a.y||b.m-a.m).map(w=>`<div class="row"><span style="color:${col(w.name)}">●</span><div class="name">${esc(w.name)}<small>${w.y}-${MON[w.m].toUpperCase()}</small></div><b>${w.kg} kg</b>${edit('weigh',w.id)}</div>`).join('')||'<p class="empty">Tap + to add a weight.</p>')},
-count(){return `<button class="main" data-a="cd">+ Add countdown</button><br><br>`+[...S.counts].sort((a,b)=>a.date.localeCompare(b.date)).map((c,i)=>{const n=Math.round((date(c.date)-date(today()))/864e5);
- return box(COL[i%6],'🎯 '+esc(c.name),edit('cd',c.id),`<div class="big">${n?Math.abs(n):'🎉'}</div><p class="empty">${n>0?'days to go':n<0?'days ago':'It’s today'}, ${c.date}</p>`)}).join('')},
+count(){return `<button class="main" data-a="cd">+ Add countdown</button><br><br>`+[...S.counts].sort((a,b)=>a.date.localeCompare(b.date)).map((c,i)=>{const n=Math.round((date(c.date)-date(today()))/864e5),d=Math.abs(n),u=d===1?'day':'days';
+ return `<section class="box" style="--c:${COL[i%6]}"><div class="row"><div class="name">${n?`<span class="big">${d}</span> ${u} ${n>0?'to':'since'} <b>${esc(c.name)}</b>`:`🎉 Today: <b>${esc(c.name)}</b>`}<small>📅 ${c.date}</small></div>${edit('cd',c.id)}</div></section>`}).join('')},
 set(){return box('#8b7bff','💾 Your data','','<p class="empty">Stored only on this device. Use backup to copy it between iPhone and Mac.</p><button class="main" data-a="export">⬇️ Export backup</button><label>⬆️ Import backup (replaces current data)<input type="file" id="imp" accept=".json"></label><button class="main" data-a="wipe">🗑️ Erase all data</button>')}
 };
 function render(anim){const t=TABS.find(t=>t[0]===tab);$('#title').textContent=t[1]+' '+t[2];
