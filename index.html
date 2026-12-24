@@ -6,7 +6,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="apple-touch-icon" href="hk-180.png">
+<link rel="icon" href="hk-180.png">
 <title>Daytrack</title>
 <style>
 :root{color-scheme:dark;--bg:#000;--card:#15131f;--line:#2b2740;--text:#f4f2ff;--dim:#9b95b8;--a:#8b7bff}
@@ -53,11 +54,12 @@ polyline{fill:none;stroke-width:2.5;stroke-dasharray:1;stroke-dashoffset:1;anima
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;text-align:center;font-size:13px}.cal span{padding:8px 0;border-radius:10px;border:1px solid transparent}
 .cal .y{background:#3ddc97;color:#000;font-weight:700}.cal .p{background:#ffb020;color:#000}.cal .n{border-color:#ff4d4d}.cal .f{border-color:var(--line)}
 #toast{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 84px);max-width:420px;margin:auto;background:#2b2740;border-radius:14px;padding:12px 16px;display:flex;justify-content:space-between;z-index:10;animation:in .3s}#toast[hidden]{display:none}
+.logo{width:40px;height:40px;flex:none;border-radius:12px;background:var(--c);color:#000;display:grid;place-items:center;font-weight:800}
 </style></head><body>
 <header><h1 id="title"></h1></header><main id="view"></main><nav id="nav"></nav><div id="sheet" hidden></div><div id="toast" role="status" hidden></div>
 <script>
 const $=s=>document.querySelector(s),KEY='daytrack',COL=['#ffb020','#3ddc97','#ff5fa2','#4cc9f0','#b794ff','#ff7a45'];
-const blank=()=>({habits:[],todos:[],weights:[],counts:[]});
+const blank=()=>({habits:[],todos:[],weights:[],counts:[],subs:[]});
 let S=blank();try{S=Object.assign(S,JSON.parse(localStorage.getItem(KEY)))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){alert('Could not save on this device')}};
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -65,7 +67,7 @@ const date=s=>new Date(s+'T12:00'),today=()=>iso(new Date());
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-const TABS=[['habit','✅','Habits'],['todo','📝','To-do'],['weight','⚖️','Weight'],['count','⏳','Countdown'],['set','⚙️','Settings']];
+const TABS=[['habit','✅','Habits'],['todo','📝','To-do'],['weight','⚖️','Weight'],['count','⏳','Countdown'],['subs','💳','Subs','Subscriptions'],['set','⚙️','Settings']];
 const ROUT=[['Morning','🌅',5,10],['Day','☀️',10,15],['Evening','🌇',15,20],['Night','🌙',20,23]];
 const GRP=[['Personal','🙋'],['Work','💼'],['Home','🏠']];
 let tab='habit',sel=today(),seen=today(),open={},year=new Date().getFullYear();
@@ -119,9 +121,16 @@ weight(){const names=[...new Set(S.weights.map(w=>w.name))].sort(),col=n=>COL[na
  box('#b794ff','📋 Weight records','',[...S.weights].sort((a,b)=>b.y-a.y||b.m-a.m).map(w=>`<div class="row"><span style="color:${col(w.name)}">●</span><div class="name">${esc(w.name)}<small>${w.y}-${MON[w.m].toUpperCase()}</small></div><b>${w.kg} kg</b>${edit('weigh',w.id)}</div>`).join('')||'<p class="empty">Tap + to add a weight.</p>')},
 count(){return `<button class="main" data-a="cd">+ Add countdown</button><br><br>`+[...S.counts].sort((a,b)=>next(a).localeCompare(next(b))).map((c,i)=>{const n=Math.round((date(next(c))-date(today()))/864e5),d=Math.abs(n),u=d===1?'day':'days';
  return `<section class="box" style="--c:${COL[i%6]}"><div class="row"><div class="name">${n?`<span class="big">${d}</span> ${u} ${n>0?'to':'since'} <b>${esc(c.name)}</b>`:`🎉 Today: <b>${esc(c.name)}</b>`}<small>📅 ${next(c)}${c.repeat==='yearly'?' 🔁 yearly':''}</small></div>${edit('cd',c.id)}</div></section>`}).join('')},
+subs(){const t=today(),nice=d=>date(d).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}),money=n=>'₹'+(+n).toLocaleString('en-IN',{maximumFractionDigits:2});
+ const month=S.subs.filter(p=>p.start<=t&&p.end>=t).reduce((a,p)=>a+(p.freq==='year'?p.amount/12:+p.amount),0);
+ const live=p=>p.start<=t&&p.end>=t,all=[...S.subs].sort((a,b)=>a.end.localeCompare(b.end));
+ const row=p=>{const i=S.subs.indexOf(p),left=Math.round((date(p.end)-date(t))/864e5);
+  return `<div class="row"><span class="logo" style="--c:${COL[i%6]}">${esc(p.name[0]).toUpperCase()}</span><div class="name">${esc(p.name)}<small>${p.freq==='year'?'Yearly':'Monthly'} · ${p.start>t?'starts '+nice(p.start)+' · ':''}${left<0?'ended':'ends'} ${nice(p.end)}${live(p)&&left<=7?' ⚠️':''}</small></div><b>${money(p.amount)}</b>${edit('plan',p.id)}</div>`};
+ return box('#3ddc97','✅ Active · '+money(month)+' a month',plus('plan'),all.filter(live).map(row).join('')||'<p class="empty">No active subscriptions. Tap + to add one.</p>')+
+  box('#9b95b8','💤 Inactive','',all.filter(p=>!live(p)).map(row).join('')||'<p class="empty">Nothing inactive.</p>')},
 set(){return box('#8b7bff','💾 Your data','','<p class="empty">Stored only on this device. Use backup to copy it between iPhone and Mac.</p><button class="main" data-a="export">⬇️ Export backup</button><label>⬆️ Import backup (replaces current data)<input type="file" id="imp" accept=".json"></label><button class="main" data-a="wipe">🗑️ Erase all data</button>')}
 };
-function render(anim){const t=TABS.find(t=>t[0]===tab);$('#title').textContent=t[1]+' '+t[2];
+function render(anim){const t=TABS.find(t=>t[0]===tab);$('#title').textContent=t[1]+' '+(t[3]||t[2]);
  $('#view').innerHTML=views[tab]();if(anim){const v=$('#view');v.className='';v.offsetWidth;v.className='in'}
  $('#nav').innerHTML=TABS.map(([k,i,l])=>`<button class="${k===tab?'on':''}" data-a="tab" data-v="${k}"><span>${i}</span>${l}</button>`).join('')}
 
@@ -147,6 +156,9 @@ task(t,g){const v=t||{type:g,subs:[]};
 weigh(w){const v=w||{y:year,m:new Date().getMonth()};
  sheet(w?'Edit weight':'New weight',inp('Person name','name',v.name)+inp('Weight (kg)','kg',v.kg,'number','required min="15" max="100" step="0.1"')+inp('Year','y',v.y,'number','required min="2000" max="2100"')+pick('Month','m',v.m,MON.map((m,i)=>[i,m])),
  o=>{const n={name:o.name.trim(),kg:+o.kg,y:+o.y,m:+o.m};S.weights=S.weights.filter(e=>e===w||!(e.name===n.name&&e.y===n.y&&e.m===n.m));year=n.y;return n},'weights',w)},
+plan(p){const v=p||{start:today(),freq:'month'};
+ sheet(p?'Edit subscription':'New subscription',inp('Name','name',v.name)+inp('Start date','start',v.start,'date')+inp('End date','end',v.end,'date')+pick('Frequency','freq',v.freq,[['month','Monthly'],['year','Yearly']])+inp('Amount (₹)','amount',v.amount,'number','required min="0" step="0.01"')+inp('Comments','comments',v.comments,'text',''),
+ o=>o.end<o.start?alert('End date is before the start date'):{...o,name:o.name.trim()||'Subscription',amount:+o.amount},'subs',p)},
 cd(c){sheet(c?'Edit countdown':'New countdown',inp('Event name','name',c?.name)+inp('Date','date',c?.date,'date')+pick('Repeat','repeat',c?.repeat||'no',[['no','Does not repeat'],['yearly','Every year']]),o=>o,'counts',c)}
 };
 function burst(x,y){for(let i=0;i<14;i++){const s=document.createElement('i');s.className='spark';s.style.cssText=`left:${x}px;top:${y}px;background:${COL[i%6]}`;document.body.append(s);const a=i/14*6.28;
@@ -156,7 +168,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  if(a==='day'){sel=v;return render(true)}
  if(a==='year'){year+=+v;return render()}
  if(a==='fold'){open[id]=!open[id];return render()}
- if(a==='habit'||a==='task'||a==='weigh'||a==='cd'){const l={habit:'habits',task:'todos',weigh:'weights',cd:'counts'}[a];return forms[a](S[l].find(x=>x.id===id),v)}
+ if(a==='habit'||a==='task'||a==='weigh'||a==='cd'||a==='plan'){const l={habit:'habits',task:'todos',weigh:'weights',cd:'counts',plan:'subs'}[a];return forms[a](S[l].find(x=>x.id===id),v)}
  if(a==='close'){$('#sheet').hidden=true;return}
  if(a==='hist'){hm=date(sel);hm.setDate(1);return history(id)}
  if(a==='hmonth'){hm.setMonth(hm.getMonth()+ +v);return history(id)}
@@ -170,7 +182,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  if(a==='wipe'){if(!confirm('Erase all data?'))return;S=blank()}
  if(done){burst(e.clientX,e.clientY);navigator.vibrate?.(15)}
  save();render()});
-document.addEventListener('change',async e=>{if(e.target.id!=='imp')return;try{const d=JSON.parse(await e.target.files[0].text());if(!['habits','todos','weights','counts'].every(k=>Array.isArray(d[k])))throw 0;if(confirm('Replace current data with this backup?')){S=d;save();render()}}catch(x){alert('That file is not a Daytrack backup')}});
+document.addEventListener('change',async e=>{if(e.target.id!=='imp')return;try{const d=JSON.parse(await e.target.files[0].text());if(!['habits','todos','weights','counts'].every(k=>Array.isArray(d[k])))throw 0;if(confirm('Replace current data with this backup?')){S=Object.assign(blank(),d);save();render()}}catch(x){alert('That file is not a Daytrack backup')}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(seen!==today())sel=seen=today();render()}});
 document.addEventListener('submit',e=>{const f=e.target;if(!f.matches('.quick'))return;e.preventDefault();const name=f.q.value.trim(),g=f.dataset.g;if(!name)return;
  S.todos.push({id:uid(),name,type:g,due:'',done:false,subs:[]});save();render();$(`.quick[data-g="${g}"] input`).focus()});
