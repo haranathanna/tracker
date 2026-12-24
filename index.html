@@ -58,6 +58,7 @@ polyline{fill:none;stroke-width:2.5;stroke-dasharray:1;stroke-dashoffset:1;anima
 #fab{position:fixed;right:max(16px,calc(50% - 320px));bottom:calc(env(safe-area-inset-bottom) + 76px);z-index:5}#fab .add{width:56px;height:56px;border-radius:50%;font-size:32px;background:linear-gradient(135deg,#8b7bff,#ff5fa2);color:#fff;box-shadow:0 6px 20px #8b7bff80}
 .two{display:flex;gap:10px;align-items:flex-end}.two>*{flex:1;min-width:0}.main.del{background:#7a2231}
 input,select{height:46px;min-width:0}input[type=date]{-webkit-appearance:none;appearance:none}input[type=checkbox]{height:20px}input[type=file]{height:auto}
+html{min-height:calc(100% + env(safe-area-inset-top))}
 </style></head><body>
 <header><h1 id="title"></h1></header><main id="view"></main><div id="fab"></div><nav id="nav"></nav><div id="sheet" hidden></div><div id="toast" role="status" hidden></div>
 <script>
