@@ -12,7 +12,7 @@
 <style>
 :root{color-scheme:dark;--bg:#000;--card:#15131f;--line:#2b2740;--text:#f4f2ff;--dim:#9b95b8;--a:#8b7bff}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
-body{background:var(--bg);color:var(--text);font:16px ui-rounded,-apple-system,system-ui,sans-serif;padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 92px)}
+body{background:var(--bg);color:var(--text);font:16px ui-rounded,-apple-system,system-ui,sans-serif;padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 148px)}
 main,header{max-width:640px;margin:auto}
 h1{font-size:28px;margin-bottom:14px}h2{font-size:17px;color:var(--c,var(--text));display:flex;align-items:center;gap:8px}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -53,10 +53,13 @@ polyline{fill:none;stroke-width:2.5;stroke-dasharray:1;stroke-dashoffset:1;anima
 .quick input{margin-top:6px}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;text-align:center;font-size:13px}.cal span{padding:8px 0;border-radius:10px;border:1px solid transparent}
 .cal .y{background:#3ddc97;color:#000;font-weight:700}.cal .p{background:#ffb020;color:#000}.cal .n{border-color:#ff4d4d}.cal .f{border-color:var(--line)}
-#toast{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 84px);max-width:420px;margin:auto;background:#2b2740;border-radius:14px;padding:12px 16px;display:flex;justify-content:space-between;z-index:10;animation:in .3s}#toast[hidden]{display:none}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 142px);max-width:420px;margin:auto;background:#2b2740;border-radius:14px;padding:12px 16px;display:flex;justify-content:space-between;z-index:10;animation:in .3s}#toast[hidden]{display:none}
 .logo{width:40px;height:40px;flex:none;border-radius:12px;background:var(--c);color:#000;display:grid;place-items:center;font-weight:800}
+#fab{position:fixed;right:max(16px,calc(50% - 320px));bottom:calc(env(safe-area-inset-bottom) + 76px);z-index:5}#fab .add{width:56px;height:56px;border-radius:50%;font-size:32px;background:linear-gradient(135deg,#8b7bff,#ff5fa2);color:#fff;box-shadow:0 6px 20px #8b7bff80}
+.two{display:flex;gap:10px;align-items:flex-end}.two>*{flex:1;min-width:0}.main.del{background:#7a2231}
+input,select{height:46px;min-width:0}input[type=date]{-webkit-appearance:none;appearance:none}input[type=checkbox]{height:20px}input[type=file]{height:auto}
 </style></head><body>
-<header><h1 id="title"></h1></header><main id="view"></main><nav id="nav"></nav><div id="sheet" hidden></div><div id="toast" role="status" hidden></div>
+<header><h1 id="title"></h1></header><main id="view"></main><div id="fab"></div><nav id="nav"></nav><div id="sheet" hidden></div><div id="toast" role="status" hidden></div>
 <script>
 const $=s=>document.querySelector(s),KEY='daytrack',COL=['#ffb020','#3ddc97','#ff5fa2','#4cc9f0','#b794ff','#ff7a45'];
 const blank=()=>({habits:[],todos:[],weights:[],counts:[],subs:[]});
@@ -80,7 +83,7 @@ function streak(h){let n=0,d=date(today());for(let i=0;i<3700&&iso(d)>=h.start;i
 const chk=(on,a,id,i='')=>`<button class="chk" data-a="${a}" data-id="${id}" data-i="${i}" aria-label="Done" aria-pressed="${!!on}">${on?'✓':''}</button>`;
 const edit=(a,id)=>`<button class="icon" data-a="${a}" data-id="${id}" aria-label="Edit">✏️</button>`;
 const box=(c,title,add,body)=>`<section class="box" style="--c:${c}"><div class="head"><h2>${title}</h2>${add}</div>${body}</section>`;
-const plus=(a,v='')=>`<button class="add" data-a="${a}" data-v="${v}" aria-label="Add">+</button>`;
+
 
 const goal=h=>+h.target>0?+h.target:1,step=g=>g<=20?1:Math.ceil(g/10),val=(h,k)=>h.done[k]===true?goal(h):+h.done[k]||0;
 const dueList=()=>S.habits.filter(h=>h.status==='active'&&due(h,date(sel)));
@@ -104,49 +107,53 @@ habit(){let w='';for(let i=6;i>=0;i--){const d=date(today());d.setDate(d.getDate
  const hr=new Date().getHours();
  return `<div class="week">${w}</div>`+dayRing()+ROUT.map(([r,ic,a,b],i)=>{
   const list=S.habits.filter(h=>h.routine===r&&h.status==='active'&&due(h,date(sel)));
-  return box(COL[i],`${ic} ${r} <small style="color:var(--dim)">${a}–${b}${hr>=a&&hr<b?', now':''}</small>`,plus('habit',r),
+  return box(COL[i],`${ic} ${r} <small style="color:var(--dim)">${a}–${b}${hr>=a&&hr<b?', now':''}</small>`,'',
   list.map(habitRow).join('')||'<p class="empty">Nothing due. Tap + to add a habit.</p>')}).join('')
  +(S.habits.some(h=>h.status==='inactive')?box('#666','💤 Inactive','',S.habits.filter(h=>h.status==='inactive').map(h=>`<div class="row"><div class="name">${esc(h.name)}</div>${edit('habit',h.id)}</div>`).join('')):'')},
-todo(){return GRP.map(([g,ic],i)=>box(COL[i+1],`${ic} ${g}`,plus('task',g),
+todo(){return GRP.map(([g,ic],i)=>box(COL[i+1],`${ic} ${g}`,'',
  (S.todos.filter(t=>t.type===g).sort((a,b)=>a.done-b.done||(a.due||'9').localeCompare(b.due||'9')).map(t=>`<div class="row swipe ${t.done?'done':''}" data-sw="${t.id}">${chk(t.done,'todo',t.id)}<div class="name">${esc(t.name)}<small>${t.due?'📅 '+t.due+(t.due<today()&&!t.done?' ⚠️ overdue':''):''}</small></div>${t.subs.length?`<button class="icon" data-a="fold" data-id="${t.id}" aria-expanded="${!!open[t.id]}">${open[t.id]?'🔽':'▶️'} ${t.subs.filter(s=>s.done).length}/${t.subs.length}</button>`:''}${edit('task',t.id)}</div>`+
- (open[t.id]?t.subs.map((s,j)=>`<div class="row sub in ${s.done?'done':''}">${chk(s.done,'sub',t.id,j)}<div class="name">${esc(s.name)}</div></div>`).join(''):'')).join('')||'<p class="empty">No tasks yet.</p>')+`<form class="quick" data-g="${g}"><input name="q" placeholder="➕ Type a to-do, press Enter" aria-label="Quick add ${g} to-do" enterkeyhint="done" autocomplete="off"></form>`)).join('')},
+ (open[t.id]?t.subs.map((s,j)=>`<div class="row sub in ${s.done?'done':''}">${chk(s.done,'sub',t.id,j)}<div class="name">${esc(s.name)}</div></div>`).join(''):'')).join('')||'<p class="empty">No tasks yet.</p>')+`<form class="quick" data-g="${g}"><input name="q" placeholder="Type a to-do, press Enter" aria-label="Quick add ${g} to-do" enterkeyhint="done" autocomplete="off"></form>`)).join('')},
 weight(){const names=[...new Set(S.weights.map(w=>w.name))].sort(),col=n=>COL[names.indexOf(n)%6];
  const x=m=>30+m*29,y=v=>10+(100-v)*4;
  let g='';for(let v=15;v<=100;v+=5)g+=`<line x1="22" x2="358" y1="${y(v)}" y2="${y(v)}" stroke="#2b2740"/><text x="2" y="${y(v)+3}">${v}</text>`;
  MON.forEach((m,i)=>g+=`<text x="${x(i)-8}" y="366">${m}</text>`);
  names.forEach(n=>{const p=S.weights.filter(w=>w.name===n&&w.y==year).sort((a,b)=>a.m-b.m);
   g+=`<polyline pathLength="1" stroke="${col(n)}" points="${p.map(w=>x(w.m)+','+y(w.kg))}"/>`+p.map(w=>`<circle cx="${x(w.m)}" cy="${y(w.kg)}" r="4" fill="${col(n)}"/><text x="${x(w.m)}" y="${y(w.kg)-7}" text-anchor="middle" style="fill:${col(n)}">${w.kg}</text>`).join('')});
- return box('#4cc9f0',`<button class="icon" data-a="year" data-v="-1" aria-label="Previous year">◀️</button>${year}<button class="icon" data-a="year" data-v="1" aria-label="Next year">▶️</button>`,plus('weigh'),
+ return box('#4cc9f0',`<button class="icon" data-a="year" data-v="-1" aria-label="Previous year">◀️</button>${year}<button class="icon" data-a="year" data-v="1" aria-label="Next year">▶️</button>`,'',
  `<svg viewBox="0 0 360 372">${g}</svg><p>${names.map(n=>`<span style="color:${col(n)}">● ${esc(n)}</span>`).join(' &nbsp;')}</p>`)+
  box('#b794ff','📋 Weight records','',[...S.weights].sort((a,b)=>b.y-a.y||b.m-a.m).map(w=>`<div class="row"><span style="color:${col(w.name)}">●</span><div class="name">${esc(w.name)}<small>${w.y}-${MON[w.m].toUpperCase()}</small></div><b>${w.kg} kg</b>${edit('weigh',w.id)}</div>`).join('')||'<p class="empty">Tap + to add a weight.</p>')},
-count(){return `<button class="main" data-a="cd">+ Add countdown</button><br><br>`+[...S.counts].sort((a,b)=>next(a).localeCompare(next(b))).map((c,i)=>{const n=Math.round((date(next(c))-date(today()))/864e5),d=Math.abs(n),u=d===1?'day':'days';
- return `<section class="box" style="--c:${COL[i%6]}"><div class="row"><div class="name">${n?`<span class="big">${d}</span> ${u} ${n>0?'to':'since'} <b>${esc(c.name)}</b>`:`🎉 Today: <b>${esc(c.name)}</b>`}<small>📅 ${next(c)}${c.repeat==='yearly'?' 🔁 yearly':''}</small></div>${edit('cd',c.id)}</div></section>`}).join('')},
+count(){return [...S.counts].sort((a,b)=>next(a).localeCompare(next(b))).map((c,i)=>{const n=Math.round((date(next(c))-date(today()))/864e5),d=Math.abs(n),u=d===1?'day':'days';
+ return `<section class="box" style="--c:${COL[i%6]}"><div class="row"><div class="name">${n?`<span class="big">${d}</span> ${u} ${n>0?'to':'since'} <b>${esc(c.name)}</b>`:`🎉 Today: <b>${esc(c.name)}</b>`}<small>📅 ${next(c)}${c.repeat==='yearly'?' 🔁 yearly':''}</small></div>${edit('cd',c.id)}</div></section>`}).join('')||'<p class="empty">Tap + to add a countdown.</p>'},
 subs(){const t=today(),nice=d=>date(d).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}),money=n=>'₹'+(+n).toLocaleString('en-IN',{maximumFractionDigits:2});
  const month=S.subs.filter(p=>p.start<=t&&p.end>=t).reduce((a,p)=>a+(p.freq==='year'?p.amount/12:+p.amount),0);
  const live=p=>p.start<=t&&p.end>=t,all=[...S.subs].sort((a,b)=>a.end.localeCompare(b.end));
  const row=p=>{const i=S.subs.indexOf(p),left=Math.round((date(p.end)-date(t))/864e5);
   return `<div class="row"><span class="logo" style="--c:${COL[i%6]}">${esc(p.name[0]).toUpperCase()}</span><div class="name">${esc(p.name)}<small>${p.freq==='year'?'Yearly':'Monthly'} · ${p.start>t?'starts '+nice(p.start)+' · ':''}${left<0?'ended':'ends'} ${nice(p.end)}${live(p)&&left<=7?' ⚠️':''}</small></div><b>${money(p.amount)}</b>${edit('plan',p.id)}</div>`};
- return box('#3ddc97','✅ Active · '+money(month)+' a month',plus('plan'),all.filter(live).map(row).join('')||'<p class="empty">No active subscriptions. Tap + to add one.</p>')+
+ return box('#3ddc97','✅ Active · '+money(month)+' a month','',all.filter(live).map(row).join('')||'<p class="empty">No active subscriptions. Tap + to add one.</p>')+
   box('#9b95b8','💤 Inactive','',all.filter(p=>!live(p)).map(row).join('')||'<p class="empty">Nothing inactive.</p>')},
 set(){return box('#8b7bff','💾 Your data','','<p class="empty">Stored only on this device. Use backup to copy it between iPhone and Mac.</p><button class="main" data-a="export">⬇️ Export backup</button><label>⬆️ Import backup (replaces current data)<input type="file" id="imp" accept=".json"></label><button class="main" data-a="wipe">🗑️ Erase all data</button>')}
 };
-function render(anim){const t=TABS.find(t=>t[0]===tab);$('#title').textContent=t[1]+' '+(t[3]||t[2]);
+function fab(){const hr=new Date().getHours(),r=(ROUT.find(x=>hr>=x[2]&&hr<x[3])||ROUT[0])[0];
+ const m={habit:['habit',r],todo:['task','Personal'],weight:['weigh'],count:['cd'],subs:['plan']}[tab];
+ $('#fab').innerHTML=m?`<button class="add" data-a="${m[0]}" data-v="${m[1]||''}" aria-label="Add">+</button>`:''}
+function render(anim){fab();const t=TABS.find(t=>t[0]===tab);$('#title').textContent=t[1]+' '+(t[3]||t[2]);
  $('#view').innerHTML=views[tab]();if(anim){const v=$('#view');v.className='';v.offsetWidth;v.className='in'}
  $('#nav').innerHTML=TABS.map(([k,i,l])=>`<button class="${k===tab?'on':''}" data-a="tab" data-v="${k}"><span>${i}</span>${l}</button>`).join('')}
 
 const inp=(l,n,v,type='text',extra='required')=>`<label>${l}<input name="${n}" type="${type}" value="${esc(v)}" ${extra}></label>`;
 const pick=(l,n,v,opts)=>`<label>${l}<select name="${n}">${opts.map(o=>{const[a,b]=Array.isArray(o)?o:[o,o];return`<option value="${a}" ${a==v?'selected':''}>${b}</option>`}).join('')}</select></label>`;
+const two=(a,b)=>`<div class="two">${a}${b}</div>`;
 function sheet(title,html,onSave,list,item){const el=$('#sheet');el.hidden=false;
- el.innerHTML=`<form><div class="head"><h2>${title}</h2><button type="button" class="icon" id="x" aria-label="Close">✖️</button></div>${html}<button class="main">💾 Save</button>${item?'<button type="button" class="icon" id="del">🗑️ Delete</button>':''}</form>`;
+ el.innerHTML=`<form><div class="head"><h2>${title}</h2><button type="button" class="icon" id="x" aria-label="Close">✖️</button></div>${html}<div class="two"><button class="main">💾 Save</button>${item?'<button type="button" class="main del" id="del">🗑️ Delete</button>':''}</div></form>`;
  const close=()=>el.hidden=true;$('#x').onclick=close;
  if(item)$('#del').onclick=()=>{if(confirm('Delete this?')){S[list]=S[list].filter(i=>i!==item);save();close();render()}};
  el.firstChild.onsubmit=e=>{e.preventDefault();const f=new FormData(e.target),o=onSave(Object.fromEntries(f),f);if(!o)return;
   item?Object.assign(item,o):S[list].push({id:uid(),...o});save();close();render()}}
 const forms={
 habit(h,r){const v=h||{routine:r,freq:'daily',days:[0,1,2,3,4,5,6],start:sel,status:'active',dom:1,target:1,unit:'times'};
- sheet(h?'Edit habit':'New habit',inp('Habit name','name',v.name)+pick('Routine','routine',v.routine,ROUT.map(x=>x[0]))+inp('Target value','target',v.target,'number','min="0" step="any"')+inp('Unit','unit',v.unit,'text','')+pick('Frequency','freq',v.freq,['daily','weekly','monthly'])+
+ sheet(h?'Edit habit':'New habit',inp('Habit name','name',v.name)+two(pick('Routine','routine',v.routine,ROUT.map(x=>x[0])),inp('Streak (calculated)','s',h?streak(h):0,'text','disabled'))+two(inp('Target value','target',v.target,'number','min="0" step="any"'),inp('Unit','unit',v.unit,'text',''))+pick('Frequency','freq',v.freq,['daily','weekly','monthly'])+
  `<div class="days">${DAYS.map((d,i)=>`<label>${d}<br><input type="checkbox" name="d" value="${i}" ${v.days.includes(i)?'checked':''}></label>`).join('')}</div><div id="dom">${pick('Date of month (short months use the last day)','dom',v.dom,[...Array(31)].map((_,i)=>i+1))}</div>`+
- inp('Start date','start',v.start,'date')+pick('Status','status',v.status,['active','inactive'])+inp('Streak (calculated)','s',h?streak(h):0,'text','disabled')+inp('Description','desc',v.desc,'text',''),
+ two(inp('Start date','start',v.start,'date'),pick('Status','status',v.status,['active','inactive']))+inp('Description','desc',v.desc,'text',''),
  (o,f)=>{const days=o.freq==='daily'?[0,1,2,3,4,5,6]:f.getAll('d').map(Number);if(o.freq==='weekly'&&!days.length)return alert('Choose at least one day');delete o.d;return{...o,days,done:h?h.done:{}}},'habits',h);
  const q=$('[name=freq]'),boxes=document.querySelectorAll('[name=d]'),show=()=>{$('.days').style.display=q.value==='monthly'?'none':'flex';$('#dom').hidden=q.value!=='monthly';boxes.forEach(b=>b.disabled=q.value==='daily')};
  q.onchange=()=>{boxes.forEach(b=>b.checked=q.value==='daily');show()};show()},
@@ -154,10 +161,10 @@ task(t,g){const v=t||{type:g,subs:[]};
  sheet(t?'Edit to-do':'New to-do',inp('To-do name','name',v.name)+pick('Type','type',v.type,GRP.map(x=>x[0]))+inp('Due date','due',v.due,'date','')+`<label>Subtasks, one per line<textarea name="subs" rows="4">${esc(v.subs.map(s=>s.name).join('\n'))}</textarea></label>`,
  o=>{const old=[...v.subs];return{...o,done:v.done||false,subs:o.subs.split('\n').map(s=>s.trim()).filter(Boolean).map(name=>{const i=old.findIndex(s=>s.name===name);return i<0?{name,done:false}:old.splice(i,1)[0]})}},'todos',t)},
 weigh(w){const v=w||{y:year,m:new Date().getMonth()};
- sheet(w?'Edit weight':'New weight',inp('Person name','name',v.name)+inp('Weight (kg)','kg',v.kg,'number','required min="15" max="100" step="0.1"')+inp('Year','y',v.y,'number','required min="2000" max="2100"')+pick('Month','m',v.m,MON.map((m,i)=>[i,m])),
+ sheet(w?'Edit weight':'New weight',inp('Person name','name',v.name)+inp('Weight (kg)','kg',v.kg,'number','required min="15" max="100" step="0.1"')+two(inp('Year','y',v.y,'number','required min="2000" max="2100"'),pick('Month','m',v.m,MON.map((m,i)=>[i,m]))),
  o=>{const n={name:o.name.trim(),kg:+o.kg,y:+o.y,m:+o.m};S.weights=S.weights.filter(e=>e===w||!(e.name===n.name&&e.y===n.y&&e.m===n.m));year=n.y;return n},'weights',w)},
 plan(p){const v=p||{start:today(),freq:'month'};
- sheet(p?'Edit subscription':'New subscription',inp('Name','name',v.name)+inp('Start date','start',v.start,'date')+inp('End date','end',v.end,'date')+pick('Frequency','freq',v.freq,[['month','Monthly'],['year','Yearly']])+inp('Amount (₹)','amount',v.amount,'number','required min="0" step="0.01"')+inp('Comments','comments',v.comments,'text',''),
+ sheet(p?'Edit subscription':'New subscription',inp('Name','name',v.name)+inp('Start date','start',v.start,'date')+inp('End date','end',v.end,'date')+two(pick('Frequency','freq',v.freq,[['month','Monthly'],['year','Yearly']]),inp('Amount (₹)','amount',v.amount,'number','required min="0" step="0.01"'))+inp('Comments','comments',v.comments,'text',''),
  o=>o.end<o.start?alert('End date is before the start date'):{...o,name:o.name.trim()||'Subscription',amount:+o.amount},'subs',p)},
 cd(c){sheet(c?'Edit countdown':'New countdown',inp('Event name','name',c?.name)+inp('Date','date',c?.date,'date')+pick('Repeat','repeat',c?.repeat||'no',[['no','Does not repeat'],['yearly','Every year']]),o=>o,'counts',c)}
 };
